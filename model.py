@@ -1,4 +1,4 @@
-"""Where should EV chargers go? Step 1: a square city, no real roads yet.
+"""Where should scooter chargers go? Step 1: a square city, no real roads yet.
 
 One time unit is one minute, one distance unit is one kilometre.
 """
@@ -7,7 +7,7 @@ from mesa import Agent, Model
 from mesa.time import Schedule
 
 CITY = 10.0  # the city is CITY x CITY km
-SPEED = 0.5  # km per minute (30 km/h)
+SPEED = 20 / 60  # km per minute: scooters at 20 km/h
 
 
 class Station(Agent):
@@ -79,7 +79,7 @@ def distance(a, b):
 
 class City(Model):
     def __init__(
-        self, stations, drivers_per_hour=20, mean_charge=30, app_share=0.0, rng=None
+        self, stations, drivers_per_hour=20, mean_charge=20, app_share=0.0, rng=None
     ):
         super().__init__(rng=rng)
         self.mean_charge = mean_charge
