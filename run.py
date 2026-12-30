@@ -36,3 +36,11 @@ for share in (0.0, 0.1, 0.25, 0.5, 0.75, 1.0):
         f"{share:>8.0%}  |  {np.mean(everyone):6.1f}  |  {total_time(cities, True)}"
         f"  | {total_time(cities, False)}  | {stuck:5.1f}"
     )
+
+# for comparison: the same 16 ports in one hub in the centre
+totals = []
+for seed in SEEDS:
+    city = City([((5, 5), 16)], drivers_per_hour=28, rng=seed)
+    city.run_for(24 * 60)
+    totals += [d + w for d, w in zip(city.drive_times[False], city.wait_times[False])]
+print(f"one central hub with 16 ports: {np.mean(totals):.1f}")
