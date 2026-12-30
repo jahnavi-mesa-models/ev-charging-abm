@@ -3,19 +3,20 @@
 One time unit is one minute, one distance unit is one kilometre.
 """
 
-from mesa import Agent, Model
+import numpy as np
+from mesa import DataCollector, Model
+from mesa.experimental.continuous_space import ContinuousSpace, ContinuousSpaceAgent
 from mesa.time import Schedule
 
 CITY = 10.0  # the city is CITY x CITY km
 SPEED = 20 / 60  # km per minute: scooters at 20 km/h
 
 
-class Station(Agent):
+class Station(ContinuousSpaceAgent):
     """A charging station with a few ports and one queue."""
 
     def __init__(self, model, position, ports):
-        super().__init__(model)
-        self.position = position
+        super().__init__(model, model.space, position=position)
         self.ports = ports
         self.free_ports = ports
         self.queue = []
@@ -46,7 +47,7 @@ class Station(Agent):
         self.start_next()
 
 
-class Driver(Agent):
+class Driver(ContinuousSpaceAgent):
     """Needs a charge, picks a station, drives there and queues.
 
     Without the app: the nearest station. With it: the shortest drive plus
@@ -54,7 +55,7 @@ class Driver(Agent):
     """
 
     def __init__(self, model, position, charge_time, has_app):
-        super().__init__(model)
+        super().__init__(model, model.space, position=position)
         self.charge_time = charge_time
         self.has_app = has_app
 
@@ -65,10 +66,25 @@ class Driver(Agent):
         station = min(model.stations, key=cost)
         self.drive_time = distance(position, station.position) / SPEED
         self.reached_at = None
+        self.start = np.array(position, dtype=float)
+        self.target = station.position.copy()
+        self.left_at = model.time
         model.schedule_event(self.reach, after=self.drive_time, function_args=[station])
+
+    def move(self):
+        """Show where the rider is now: along x first, then along y."""
+        left = (self.model.time - self.left_at) * SPEED
+        position = self.start.copy()
+        for axis in (0, 1):
+            gap = self.target[axis] - self.start[axis]
+            moved = min(left, abs(gap))
+            position[axis] += np.sign(gap) * moved
+            left -= moved
+        self.position = position
 
     def reach(self, station):
         self.reached_at = self.model.time
+        self.position = self.target
         station.arrive(self)
 
 
@@ -87,12 +103,23 @@ class City(Model):
         # one list for drivers without the app (False) and one for those with it
         self.drive_times = {False: [], True: []}
         self.wait_times = {False: [], True: []}
+        self.space = ContinuousSpace([[0, CITY], [0, CITY]], random=self.random)
         self.stations = [Station(self, pos, ports) for pos, ports in stations]
         gap = 60 / drivers_per_hour
         self.schedule_recurring(
             self.new_driver,
             Schedule(interval=lambda model: model.rng.exponential(gap)),
         )
+        self.datacollector = DataCollector(
+            model_reporters={"Waiting": lambda m: sum(len(s.queue) for s in m.stations)}
+        )
+
+    def step(self):
+        """Called once a minute: move riders and record how many are queuing."""
+        for driver in self.agents_by_type.get(Driver, []):
+            if driver.reached_at is None:
+                driver.move()
+        self.datacollector.collect(self)
 
     def new_driver(self):
         # 60% of demand is around the centre, the rest is anywhere
