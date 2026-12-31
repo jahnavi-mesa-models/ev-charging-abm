@@ -1,4 +1,4 @@
-"""Where should scooter chargers go? Step 1: a square city, no real roads yet.
+"""Where should scooter chargers go? In a square city, or on real roads.
 
 One time unit is one minute, one distance unit is one kilometre.
 """
@@ -60,31 +60,30 @@ class Driver(ContinuousSpaceAgent):
         self.has_app = has_app
 
         def cost(station):
-            drive = distance(position, station.position) / SPEED
+            drive = model.route(position, station.position)[0] / SPEED
             return drive + station.expected_wait() if has_app else drive
 
         station = min(model.stations, key=cost)
-        self.drive_time = distance(position, station.position) / SPEED
+        km, path = model.route(position, station.position)
+        self.path, self.along = np.array(path), None
+        self.drive_time = km / SPEED
         self.reached_at = None
-        self.start = np.array(position, dtype=float)
-        self.target = station.position.copy()
         self.left_at = model.time
         model.schedule_event(self.reach, after=self.drive_time, function_args=[station])
 
     def move(self):
-        """Show where the rider is now: along x first, then along y."""
-        left = (self.model.time - self.left_at) * SPEED
-        position = self.start.copy()
-        for axis in (0, 1):
-            gap = self.target[axis] - self.start[axis]
-            moved = min(left, abs(gap))
-            position[axis] += np.sign(gap) * moved
-            left -= moved
-        self.position = position
+        """Show where the rider is now along its path."""
+        if self.along is None:
+            lengths = np.hypot(*np.diff(self.path, axis=0).T)
+            self.along = np.concatenate(([0], np.cumsum(lengths)))
+        travelled = (self.model.time - self.left_at) * SPEED
+        self.position = np.array(
+            [np.interp(travelled, self.along, self.path[:, axis]) for axis in (0, 1)]
+        )
 
     def reach(self, station):
         self.reached_at = self.model.time
-        self.position = self.target
+        self.position = self.path[-1]
         station.arrive(self)
 
 
@@ -95,16 +94,29 @@ def distance(a, b):
 
 class City(Model):
     def __init__(
-        self, stations, drivers_per_hour=20, mean_charge=20, app_share=0.0, rng=None
+        self,
+        stations,
+        drivers_per_hour=20,
+        mean_charge=20,
+        app_share=0.0,
+        rng=None,
+        roads=None,
     ):
+        """roads is a RoadMap. Without one, the city is a square with grid streets."""
         super().__init__(rng=rng)
+        self.roads = roads
+        self.size = np.array(
+            [CITY, CITY] if roads is None else [roads.width, roads.height]
+        )
         self.mean_charge = mean_charge
         self.app_share = app_share
         # one list for drivers without the app (False) and one for those with it
         self.drive_times = {False: [], True: []}
         self.wait_times = {False: [], True: []}
-        self.space = ContinuousSpace([[0, CITY], [0, CITY]], random=self.random)
-        self.stations = [Station(self, pos, ports) for pos, ports in stations]
+        self.space = ContinuousSpace(
+            [[0, self.size[0]], [0, self.size[1]]], random=self.random
+        )
+        self.stations = [Station(self, self.snap(pos), ports) for pos, ports in stations]
         gap = 60 / drivers_per_hour
         self.schedule_recurring(
             self.new_driver,
@@ -113,6 +125,20 @@ class City(Model):
         self.datacollector = DataCollector(
             model_reporters={"Waiting": lambda m: sum(len(s.queue) for s in m.stations)}
         )
+
+    def snap(self, point):
+        """The nearest place a rider or station can be: any point, or a junction."""
+        if self.roads is None:
+            return np.array(point, dtype=float)
+        return np.array(self.roads.position[self.roads.nearest(point)])
+
+    def route(self, start, end):
+        """The length in km and the corner points of the way from start to end."""
+        if self.roads is None:
+            corner = np.array([end[0], start[1]])
+            return distance(start, end), [np.array(start), corner, np.array(end)]
+        km, nodes = self.roads.route(self.roads.nearest(start), self.roads.nearest(end))
+        return km, [np.array(self.roads.position[n]) for n in nodes]
 
     def step(self):
         """Called once a minute: move riders and record how many are queuing."""
@@ -124,10 +150,10 @@ class City(Model):
     def new_driver(self):
         # 60% of demand is around the centre, the rest is anywhere
         if self.rng.random() < 0.6:
-            position = self.rng.normal(CITY / 2, 1.5, size=2).clip(0, CITY)
+            position = self.rng.normal(self.size / 2, 1.5).clip(0, self.size)
         else:
-            position = self.rng.uniform(0, CITY, size=2)
+            position = self.rng.uniform(0, self.size)
         charge_time = self.rng.exponential(self.mean_charge)
         # always draw, so every app_share gets the same drivers
         has_app = self.rng.random() < self.app_share
-        Driver(self, position, charge_time, has_app)
+        Driver(self, self.snap(position), charge_time, has_app)
