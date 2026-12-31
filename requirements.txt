@@ -1,3 +1,4 @@
 # Mesa 4 is not released yet, so this pins the commit the results were produced with
 mesa[viz] @ git+https://github.com/mesa/mesa.git@7d2930536ef1e0cc1fb9298e19cff6b404ad297b
 numpy==2.5.5
+networkx==3.7
