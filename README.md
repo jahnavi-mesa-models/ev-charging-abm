@@ -43,7 +43,6 @@ The main results hold: spread stations are better when it is quiet, the hub when
 ## Limits
 
 - Demand is made up. The 20 minute charge and 20 km/h speed are rough assumptions, not measurements.
-- The dashboard shows the square city only, not the real roads.
 - Station places are chosen by hand. The mapped chargers are not used yet.
 - There is no traffic.
 - The app sees who is at a station now, not who is already riding there.
@@ -64,6 +63,12 @@ For the real roads, download the map data first:
 ```bash
 .venv/bin/python fetch_map.py
 .venv/bin/python run_roads.py
+```
+
+To watch it in the dashboard, run this. Choose "real roads" under City and press Reset.
+
+```bash
+.venv/bin/solara run app.py
 ```
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
