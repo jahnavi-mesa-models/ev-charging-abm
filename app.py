@@ -2,18 +2,34 @@
 
 import numpy as np
 import solara
+from matplotlib.collections import LineCollection
 from mesa.visualization import SolaraViz, SpaceRenderer, make_plot_component
 from mesa.visualization.components import AgentPortrayalStyle
 from mesa.visualization.utils import update_counter
 
-from model import City, Station
+from model import CITY, City, Station
+from roads import RoadMap
 
 LAYOUTS = {  # list of ((x, y), ports)
     "spread": [((3, 3), 4), ((3, 7), 4), ((7, 3), 4), ((7, 7), 4)],
     "one hub": [((5, 5), 16)],
 }
 
+try:
+    ROADS = RoadMap()
+    ROAD_LINES = [
+        (ROADS.position[a], ROADS.position[b]) for a, b in ROADS.graph.edges
+    ]
+except FileNotFoundError:  # run fetch_map.py to get the map
+    ROADS = None
+
 model_params = {
+    "city": {
+        "type": "Select",
+        "value": "square",
+        "values": ["square"] if ROADS is None else ["square", "real roads"],
+        "label": "City",
+    },
     "layout": {
         "type": "Select",
         "value": "spread",
@@ -40,12 +56,22 @@ model_params = {
 }
 
 
-def create_model(layout="spread", drivers_per_hour=35, app_share=0.0, rng=42):
+def create_model(
+    city="square", layout="spread", drivers_per_hour=35, app_share=0.0, rng=42
+):
+    roads = ROADS if city == "real roads" else None
+    stations = LAYOUTS[layout]
+    if roads is not None:  # same relative places on the bigger map
+        stations = [
+            ((x / CITY * roads.width, y / CITY * roads.height), ports)
+            for (x, y), ports in stations
+        ]
     return City(
-        LAYOUTS[layout],
+        stations,
         drivers_per_hour=drivers_per_hour,
         app_share=app_share,
         rng=int(rng),
+        roads=roads,
     )
 
 
@@ -66,6 +92,10 @@ def create_renderer(model):
                 xytext=(0, -35),
                 textcoords="offset points",
                 ha="center",
+            )
+        if model.roads is not None:
+            ax.add_collection(
+                LineCollection(ROAD_LINES, colors="0.8", linewidths=0.3, zorder=0)
             )
         ax.set(xlabel="km", ylabel="km", aspect="equal")
 
