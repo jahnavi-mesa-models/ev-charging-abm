@@ -27,10 +27,24 @@ Built with [Mesa](https://github.com/mesa/mesa).
 - **The app matters mainly when it is busy.** It saves 0.2 minutes at 20 riders an hour and about 11 minutes at 42.
 - **A quarter of riders with the app** already gives most of that saving.
 
+## On real roads
+
+The same question with riders on the streets of Koramangala, HSR Layout and Indiranagar, one-way streets included (`run_roads.py`). The stations are at the same relative places on an 8.5 x 11.6 km map.
+
+| Riders an hour | Spread, no app | Spread, 25% have the app | Spread, all have the app | One hub |
+|---:|---:|---:|---:|---:|
+| 20 | 9.7 | 9.4 | 9.2 | 11.5 |
+| 28 | 14.1 | 11.7 | 10.8 | 11.6 |
+| 35 | 27.3 | 16.3 | 14.1 | 12.3 |
+| 42 | 61.7 | 26.8 | 22.4 | 16.5 |
+
+The main results hold: spread stations are better when it is quiet, the hub when it is busy, and the app helps most under load. Waits without the app grow much faster than in the square city. The map is also a different size and shape, so the two tables can't be compared minute by minute.
+
 ## Limits
 
 - Demand is made up. The 20 minute charge and 20 km/h speed are rough assumptions, not measurements.
-- The city is a square grid. Real Bangalore roads are downloaded but not used yet.
+- The dashboard shows the square city only, not the real roads.
+- Station places are chosen by hand. The mapped chargers are not used yet.
 - There is no traffic.
 - The app sees who is at a station now, not who is already riding there.
 - Riders still queuing at midnight are not counted, so the real waits are likely longer.
@@ -45,10 +59,11 @@ uv pip install --python .venv -r requirements.txt
 .venv/bin/python run.py
 ```
 
-To download the map data for Koramangala, HSR Layout and Indiranagar:
+For the real roads, download the map data first:
 
 ```bash
 .venv/bin/python fetch_map.py
+.venv/bin/python run_roads.py
 ```
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
