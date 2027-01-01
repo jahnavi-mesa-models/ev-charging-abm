@@ -40,6 +40,20 @@ The same question with riders on the streets of Koramangala, HSR Layout and Indi
 
 The main results hold: spread stations are better when it is quiet, the hub when it is busy, and the app helps most under load. Waits without the app grow much faster than in the square city. The map is also a different size and shape, so the two tables can't be compared minute by minute.
 
+## Batteries
+
+A second, separate model (`batteries.py`): 100 delivery riders who keep riding in the square city. The battery drains while they ride. At 20% a rider goes to the nearest of four stations and charges to 80%. A full battery lasts 4 hours and a charger adds 3% a minute; both are made up.
+
+One 12 hour run for each number of ports:
+
+| Ports per station | Charges | Share of time queuing |
+|---:|---:|---:|
+| 2 | 256 | 29.1% |
+| 4 | 379 | 2.1% |
+| 8 | 392 | 0.0% |
+
+Two ports are too few, and going from 4 to 8 adds little.
+
 ## Limits
 
 - Demand is made up. The 20 minute charge and 20 km/h speed are rough assumptions, not measurements.
@@ -56,6 +70,7 @@ Needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
 uv venv --python 3.12 .venv
 uv pip install --python .venv -r requirements.txt
 .venv/bin/python run.py
+.venv/bin/python run_batteries.py
 ```
 
 For the real roads, download the map data first:
